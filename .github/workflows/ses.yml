@@ -1,0 +1,46 @@
+# Seslendirme: is/<ad>.enc (şifreli tar: metin.txt [+ telaffuz.json]) → paralel dilimler, her dilim ayrı Gemini anahtarı → şifreli çıktı (artifact)
+name: ses
+on:
+  workflow_dispatch:
+    inputs:
+      ad: {description: "is/<ad>.enc", required: true}
+      dil: {description: "en | tr", default: "en"}
+      ses: {description: "ses adı", default: "en-us-koda"}
+      dilim: {description: "paralel iş sayısı", default: "11"}
+jobs:
+  hazir:
+    runs-on: ubuntu-latest
+    outputs: {m: "${{ steps.m.outputs.m }}"}
+    steps:
+      - id: m
+        run: echo "m=$(node -e "console.log(JSON.stringify([...Array(+'${{ inputs.dilim }}').keys()]))")" >> $GITHUB_OUTPUT
+  ses:
+    needs: hazir
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: {fail-fast: false, matrix: {i: "${{ fromJson(needs.hazir.outputs.m) }}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg cmake > /dev/null
+      - id: wc
+        uses: actions/cache@v4
+        with: {path: w, key: whisper-v1}
+      - if: steps.wc.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 https://github.com/ggml-org/whisper.cpp wsrc
+          cmake -S wsrc -B wsrc/build -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build wsrc/build -j 4 --target whisper-cli > /dev/null
+          mkdir -p w && cp -r wsrc/build/bin/* w/ && find wsrc/build -name "*.so*" -exec cp {} w/ \;
+          curl -sL -o w/model.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
+      - name: uret
+        env: {SIFRE: "${{ secrets.SIFRE }}", KEYS: "${{ secrets.GEMINI_KEYS }}"}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:SIFRE -in is/${{ inputs.ad }}.enc | tar xz
+          N=$(echo "$KEYS" | grep -c .); export GEMINI_KEY=$(echo "$KEYS" | grep . | sed -n "$(( ${{ matrix.i }} % N + 1 ))p")
+          export WHISPER_BIN=$PWD/w/whisper-cli WHISPER_MODEL=$PWD/w/model.bin LD_LIBRARY_PATH=$PWD/w
+          T=""; [ -f telaffuz.json ] && T=telaffuz.json
+          bash ses_parca.sh metin.txt ${{ matrix.i }} ${{ inputs.dilim }} ${{ inputs.dil }} ${{ inputs.ses }} $T
+          tar cz cikti | openssl enc -aes-256-cbc -pbkdf2 -pass env:SIFRE -out sonuc.enc
+      - uses: actions/upload-artifact@v4
+        with: {name: "ses-${{ matrix.i }}", path: sonuc.enc, retention-days: 30}

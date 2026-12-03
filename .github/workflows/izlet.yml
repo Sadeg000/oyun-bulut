@@ -1,0 +1,38 @@
+# Gemini'ye YouTube videosu izletme: is/<ad>.enc (şifreli tar: istem.txt + parcalar.txt [her satır "bas_sn bit_sn"]) → her parça ayrı iş, ayrı anahtar → şifreli md'ler
+name: izlet
+on:
+  workflow_dispatch:
+    inputs:
+      ad: {description: "is/<ad>.enc", required: true}
+      url: {description: "YouTube linki", required: true}
+      model: {description: "Gemini modeli", default: "gemini-3-flash-preview"}
+      dilim: {description: "paralel iş sayısı", default: "11"}
+jobs:
+  hazir:
+    runs-on: ubuntu-latest
+    outputs: {m: "${{ steps.m.outputs.m }}"}
+    steps:
+      - id: m
+        run: echo "m=$(node -e "console.log(JSON.stringify([...Array(+'${{ inputs.dilim }}').keys()]))")" >> $GITHUB_OUTPUT
+  izlet:
+    needs: hazir
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: {fail-fast: false, matrix: {i: "${{ fromJson(needs.hazir.outputs.m) }}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: izlet
+        env: {SIFRE: "${{ secrets.SIFRE }}", KEYS: "${{ secrets.GEMINI_KEYS }}"}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:SIFRE -in is/${{ inputs.ad }}.enc | tar xz
+          N=$(echo "$KEYS" | grep -c .); export GEMINI_KEY=$(echo "$KEYS" | grep . | sed -n "$(( ${{ matrix.i }} % N + 1 ))p")
+          mkdir -p cikti; k=0
+          while read -r b e; do [ -n "$b" ] || continue
+            if [ $((k % ${{ inputs.dilim }})) -eq ${{ matrix.i }} ]; then
+              f=cikti/$(printf "%06d" $b).md; [ -s "$f" ] || node yt_gemini.cjs "${{ inputs.url }}" istem.txt "$f" ${{ inputs.model }} $b $e || echo "$b-$e HATA" >> cikti/hata.txt
+            fi; k=$((k+1)); done < parcalar.txt
+          tar cz cikti | openssl enc -aes-256-cbc -pbkdf2 -pass env:SIFRE -out sonuc.enc
+      - uses: actions/upload-artifact@v4
+        with: {name: "izlet-${{ matrix.i }}", path: sonuc.enc, retention-days: 30}

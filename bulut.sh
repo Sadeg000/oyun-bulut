@@ -11,7 +11,7 @@ case $1 in
  ses) T=$(mktemp -d); cp "$3" $T/metin.txt; [ -n "${6:-}" ] && cp "$6" $T/telaffuz.json; sifrele $T $2; gonder $2
   "$GH" workflow run ses.yml -f ad=$2 -f dil=$4 -f ses=$5;;
  izlet) T=$(mktemp -d); cp "$4" $T/istem.txt; cp "$5" $T/parcalar.txt; sifrele $T $2; gonder $2
-  "$GH" workflow run izlet.yml -f ad=$2 -f url="$3";;
+  "$GH" workflow run izlet.yml -f ad=$2 -f url="$3" -f model=${6:-gemini-3.8-flash} -f dilim=${7:-11};;
  al) T=$(mktemp -d); "$GH" run download $2 -D $T; mkdir -p "$3"
   for f in $T/*/sonuc.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -pass env:SIFRE -in $f | tar xz -C "$3" --strip-components=1; done; rm -rf $T; ls "$3" | wc -l;;
  durum) "$GH" run list -L 10;;

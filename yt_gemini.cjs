@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 // Varsayılan: ücretsiz katman anahtarı (faturasız proje). Faturalı anahtar için GEMINI_ANAHTAR=gemini_key.txt
 const KEY = process.env.GEMINI_KEY || fs.readFileSync(path.join(__dirname, '..', process.env.GEMINI_ANAHTAR || 'gemini_key_ucretsiz.txt'), 'utf8').trim();
-const [url, promptDosya, cikti, model = 'gemini-3.8-flash', bas, bit] = process.argv.slice(2);
+let [url, promptDosya, cikti, model = 'gemini-3.8-flash', bas, bit] = process.argv.slice(2);
 if (!url || !promptDosya || !cikti) { console.error('kullanım: node yt_gemini.cjs <url> <prompt> <çıktı> [model] [bas_sn] [bit_sn]'); process.exit(1); }
 const prompt = fs.readFileSync(promptDosya, 'utf8');
 const video = { fileData: { fileUri: url } };
@@ -15,15 +15,21 @@ const govde = {
 (async () => {
   const t0 = Date.now();
   let r, j;
-  // 503 (yoğunluk) / 429 (kota) / 500 → 2 dk arayla en fazla 30 deneme (~1 saat)
-  for (let d = 1; d <= 30; d++) {
+  // 503 (yoğunluk) / 429 (kota) / 500 → önce sıradaki modele geç (3 Ara: tek modelde 1 saat beklemek işi kilitliyordu);
+  // liste bitince 2 dk bekle, en fazla 30 deneme. Günlük kotası biten model listeden çıkar.
+  const SIRA = [model, ...['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview'].filter((m) => m !== model)];
+  for (let d = 1, i = 0; d <= 30 && SIRA.length; d++) {
+    model = SIRA[i % SIRA.length];
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify(govde),
     });
     j = await r.json().catch(() => ({}));
-    if (![429, 500, 503].includes(r.status)) break;
-    console.error(`deneme ${d}: ${r.status} ${(j.error?.message || '').slice(0, 120)} → 2 dk bekle`);
-    await new Promise((s) => setTimeout(s, 120000));
+    if (![404, 429, 500, 503].includes(r.status)) break;
+    const msg = j.error?.message || '';
+    if (r.status === 404 || (r.status === 429 && /PerDay/.test(msg))) { SIRA.splice(i % SIRA.length, 1); console.error(`${model} kota/yok → listeden çıktı`); continue; }
+    i++; const tur = i % SIRA.length === 0;
+    console.error(`deneme ${d}: ${model} ${r.status} ${msg.slice(0, 100)} → ${tur ? '2 dk bekle' : 'sıradaki model'}`);
+    if (tur) await new Promise((s) => setTimeout(s, 120000));
   }
   const sn = ((Date.now() - t0) / 1000).toFixed(0);
   if (!r.ok) { console.error('HATA', r.status, JSON.stringify(j).slice(0, 1500)); process.exit(2); }

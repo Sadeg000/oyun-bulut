@@ -2,7 +2,9 @@
 // Kullanım: node yt_gemini.cjs <youtube_url> <prompt_dosyası> <çıktı_dosyası> [model] [baslangic_sn] [bitis_sn]
 const fs = require('fs'), path = require('path');
 // Varsayılan: ücretsiz katman anahtarı (faturasız proje). Faturalı anahtar için GEMINI_ANAHTAR=gemini_key.txt
-const KEY = process.env.GEMINI_KEY || fs.readFileSync(path.join(__dirname, '..', process.env.GEMINI_ANAHTAR || 'gemini_key_ucretsiz.txt'), 'utf8').trim();
+// 4 Ara: KEYS (tüm ücretsiz anahtarlar, satır satır) verilirse bir anahtarın tüm modelleri biterse sıradakine geçer.
+const ANAHTARLAR = (process.env.KEYS || '').split(String.fromCharCode(10)).map((s) => s.trim()).filter(Boolean);
+let KEY = process.env.GEMINI_KEY || fs.readFileSync(path.join(__dirname, '..', process.env.GEMINI_ANAHTAR || 'gemini_key_ucretsiz.txt'), 'utf8').trim();
 let [url, promptDosya, cikti, model = 'gemini-3.8-flash', bas, bit] = process.argv.slice(2);
 if (!url || !promptDosya || !cikti) { console.error('kullanım: node yt_gemini.cjs <url> <prompt> <çıktı> [model] [bas_sn] [bit_sn]'); process.exit(1); }
 const prompt = fs.readFileSync(promptDosya, 'utf8');
@@ -17,8 +19,10 @@ const govde = {
   let r, j;
   // 503 (yoğunluk) / 429 (kota) / 500 → önce sıradaki modele geç (3 Ara: tek modelde 1 saat beklemek işi kilitliyordu);
   // liste bitince 2 dk bekle, en fazla 30 deneme. Günlük kotası biten model listeden çıkar.
-  const SIRA = [model, ...['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview'].filter((m) => m !== model)];
-  for (let d = 1, i = 0; d <= 30 && SIRA.length; d++) {
+  const MODELLER = [model, ...['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview'].filter((m) => m !== model)];
+  let SIRA = [...MODELLER], ak = Math.max(0, ANAHTARLAR.indexOf(KEY)), denenen = 1;
+  for (let d = 1, i = 0; d <= 60; d++) {
+    if (!SIRA.length) { if (denenen >= ANAHTARLAR.length) break; ak = (ak + 1) % ANAHTARLAR.length; KEY = ANAHTARLAR[ak]; denenen++; SIRA = [...MODELLER]; i = 0; console.error(`anahtar değişti (${denenen}/${ANAHTARLAR.length})`); }
     model = SIRA[i % SIRA.length];
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify(govde),

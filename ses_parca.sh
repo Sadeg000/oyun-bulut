@@ -12,6 +12,6 @@ eksik(){ ffmpeg -loglevel error -y -i "$2" -ar 16000 -ac 1 k16.wav; $W -m $MODEL
 for f in p*.txt; do [ -f "$f" ] || continue; b=${f%.txt}; best=999; out=live_$( [ "$dil" = tr ] && echo tr_)$ses.wav
  for d in 1 2 3; do rm -f $out; METIN=$f timeout 180 node ../live.cjs $ses >/dev/null 2>&1
   [ -f $out ] || { echo "$b hata $d"; sleep 20; continue; }; e=$(eksik $f $out); echo "$b deneme $d fark=$e"
-  [ "$e" -lt "$best" ] && { best=$e; cp $out iyi.wav; }; [ "$e" -eq 0 ] && break; done
+  [ "$e" -lt "$best" ] && { best=$e; cp $out iyi.wav; }; [ "$e" -le $([ "$dil" = tr ] && echo 9 || echo 0) ] && break; done
  [ -f iyi.wav ] && { ffmpeg -loglevel error -y -i iyi.wav -af "agate=threshold=0.012:ratio=4:range=0.1:attack=3:release=150:knee=2" -ar 24000 -ac 1 "../cikti/$b.wav"; cp $f "../cikti/$b.txt"; rm iyi.wav; echo "$b TAMAM fark=$best" | tee -a ../cikti/rapor.txt; } || echo "$b BAŞARISIZ" | tee -a ../cikti/rapor.txt
 done

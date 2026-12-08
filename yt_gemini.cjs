@@ -28,9 +28,9 @@ const govde = {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify(govde),
     });
     j = await r.json().catch(() => ({}));
-    if (![404, 429, 500, 503].includes(r.status)) break;
+    if (![400, 404, 429, 500, 503].includes(r.status)) break;
     const msg = j.error?.message || '';
-    if (r.status === 404 || (r.status === 429 && /PerDay/.test(msg))) { SIRA.splice(i % SIRA.length, 1); console.error(`${model} kota/yok → listeden çıktı`); continue; }
+    if ([400, 404].includes(r.status) || (r.status === 429 && /PerDay/.test(JSON.stringify(j)))) { SIRA.splice(i % SIRA.length, 1); console.error(`${model} kota/yok → listeden çıktı`); continue; }
     i++; const tur = i % SIRA.length === 0;
     console.error(`deneme ${d}: ${model} ${r.status} ${msg.slice(0, 100)} → ${tur ? '2 dk bekle' : 'sıradaki model'}`);
     if (tur) await new Promise((s) => setTimeout(s, 120000));

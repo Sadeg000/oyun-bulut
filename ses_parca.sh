@@ -1,6 +1,6 @@
 #!/bin/bash
 # Bulut (GitHub Actions) seslendirme: bash ses_parca.sh <metin.txt> <i> <n> <dil> <ses> [telaffuz.json]
-# Metni boş satırlardan paragraflara böler, i. dilimi (sıra % n == i) üretir. Her paragraf 3 deneme, whisper ile eksik+fazla kelime kontrolü, nefes %75 kısılır.
+# Metni boş satırlardan paragraflara böler, i. dilimi (sıra % n == i) üretir. Her paragraf 3 deneme, whisper ile eksik+fazla kelime kontrolü, nefes %75 kısılır. 9 Ara: fark>ESIK (en 8, tr 28) ise YAZILMAZ (eskiden fark=53 bile kabul ediliyordu: CoD p043 talimat okudu).
 # SES STANDARDI (oyun_hikaye/SES_STANDARDI.md) ile birebir aynı ayarlar. Çıktı: cikti/pNN.wav + pNN.txt + rapor.txt
 set -u; M=$1; i=$2; n=$3; dil=$4; ses=$5; TLF=${6:-}
 W=${WHISPER_BIN:-whisper-cli}; MODEL=${WHISPER_MODEL:-ggml-large-v3-turbo-q5_0.bin}; export FFMPEG=ffmpeg
@@ -13,5 +13,5 @@ for f in p*.txt; do [ -f "$f" ] || continue; b=${f%.txt}; best=999; out=live_$( 
  for d in 1 2 3; do rm -f $out; METIN=$f timeout 180 node ../live.cjs $ses >/dev/null 2>&1
   [ -f $out ] || { echo "$b hata $d"; sleep 20; continue; }; e=$(eksik $f $out); echo "$b deneme $d fark=$e"
   [ "$e" -lt "$best" ] && { best=$e; cp $out iyi.wav; }; [ "$e" -le $([ "$dil" = tr ] && echo 9 || echo 0) ] && break; done
- [ -f iyi.wav ] && { ffmpeg -loglevel error -y -i iyi.wav -af "agate=threshold=0.012:ratio=4:range=0.1:attack=3:release=150:knee=2" -ar 24000 -ac 1 "../cikti/$b.wav"; cp $f "../cikti/$b.txt"; rm iyi.wav; echo "$b TAMAM fark=$best" | tee -a ../cikti/rapor.txt; } || echo "$b BAŞARISIZ" | tee -a ../cikti/rapor.txt
+ [ -f iyi.wav ] && [ $best -le ${ESIK:-$([ "$dil" = tr ] && echo 28 || echo 8)} ] && { ffmpeg -loglevel error -y -i iyi.wav -af "agate=threshold=0.012:ratio=4:range=0.1:attack=3:release=150:knee=2" -ar 24000 -ac 1 "../cikti/$b.wav"; cp $f "../cikti/$b.txt"; rm iyi.wav; echo "$b TAMAM fark=$best" | tee -a ../cikti/rapor.txt; } || echo "$b BAŞARISIZ" | tee -a ../cikti/rapor.txt
 done

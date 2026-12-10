@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ad: {description: "is/<ad>.enc", required: true}
-      dil: {description: "en | tr", default: "en"}
+      dil: {description: "en tr es pt fr de", default: "en"}
       ses: {description: "ses adı", default: "en-us-koda"}
-      dilim: {description: "paralel iş sayısı", default: "11"}
+      dilim: {description: "paralel iş sayısı", default: "5"}
 jobs:
   hazir:
     runs-on: ubuntu-latest
@@ -26,11 +26,11 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg cmake > /dev/null
       - id: wc
         uses: actions/cache@v4
-        with: {path: w, key: whisper-v1}
+        with: {path: w, key: whisper-v2}
       - if: steps.wc.outputs.cache-hit != 'true'
         run: |
           git clone -q --depth 1 https://github.com/ggml-org/whisper.cpp wsrc
-          cmake -S wsrc -B wsrc/build -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build wsrc/build -j 4 --target whisper-cli > /dev/null
+          cmake -S wsrc -B wsrc/build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF > /dev/null && cmake --build wsrc/build -j 4 --target whisper-cli > /dev/null
           mkdir -p w && cp -r wsrc/build/bin/* w/ && find wsrc/build -name "*.so*" -exec cp {} w/ \;
           curl -sL -o w/model.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
       - name: uret

@@ -14,7 +14,7 @@ case $1 in
   [ -n "${HEDEF:-}" ] && printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$2" "$4" "$5" "$(cygpath -m "$3")" "$(cygpath -m "$HEDEF")" "${SIRA:-}" "${6:+$(cygpath -m "$6")}" >> "/c/Users/USER/Desktop/Claude/Notlar ve arastirmalar/youtube_tarama/oyun_hikaye/bulut_kayit.tsv" || true;;
  izlet) T=$(mktemp -d); cp "$4" $T/istem.txt; cp "$5" $T/parcalar.txt; sifrele $T $2; gonder $2
   "$GH" workflow run izlet.yml -f ad=$2 -f url="$3" -f model=${6:-gemini-3.8-flash} -f dilim=${7:-11};;
- al) case "$3" in /*|?:*) ;; *) set -- "$1" "$2" "$O/$3";; esac; T=$(mktemp -d); "$GH" run download $2 -D $T; mkdir -p "$3"
+ al) case "$3" in /*|?:*) ;; *) set -- "$1" "$2" "$O/$3";; esac; set -- "$1" "$2" "$(cygpath -m "$3")" ; T=$(mktemp -d); "$GH" run download $2 -D $T; mkdir -p "$3"
   for f in $T/*/sonuc.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -pass env:SIFRE -in $f | tar xz -C "$3" --strip-components=1; done; rm -rf $T; ls "$3" | wc -l;;
  durum) "$GH" run list -L 10;;
 esac

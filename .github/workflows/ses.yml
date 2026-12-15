@@ -1,5 +1,6 @@
 # Seslendirme: is/<ad>.enc (şifreli tar: metin.txt [+ telaffuz.json]) → paralel dilimler, her dilim ayrı Gemini anahtarı → şifreli çıktı (artifact)
 name: ses
+run-name: "ses ${{ inputs.ad }}"
 on:
   workflow_dispatch:
     inputs:

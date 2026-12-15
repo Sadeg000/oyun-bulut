@@ -1,5 +1,6 @@
 # Gemini'ye YouTube videosu izletme: is/<ad>.enc (şifreli tar: istem.txt + parcalar.txt [her satır "bas_sn bit_sn"]) → her parça ayrı iş, ayrı anahtar → şifreli md'ler
 name: izlet
+run-name: "izlet ${{ inputs.ad }}"
 on:
   workflow_dispatch:
     inputs:

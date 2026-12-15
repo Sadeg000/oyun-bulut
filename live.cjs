@@ -14,5 +14,6 @@ let zincir=Promise.resolve();ws.onmessage=e=>{zincir=zincir.then(()=>isle(e))};c
  for(const p of j.serverContent?.modelTurn?.parts||[])if(p.inlineData)parca.push(Buffer.from(p.inlineData.data,'base64'));
  if(j.serverContent?.turnComplete){clearTimeout(t);ws.close();const pcm='live_'+ses+'.pcm';fs.writeFileSync(pcm,Buffer.concat(parca));
   execFileSync(process.env.FFMPEG||'C:/Users/USER/Desktop/Claude/Araclar/ffmpeg/ffmpeg.exe',['-loglevel','error','-y','-f','s16le','-ar','24000','-ac','1','-i',pcm,'live_'+(process.env.DIL==='tr'?'tr_':'')+ses+'.wav']);fs.unlinkSync(pcm);console.log('tamam',ses,(Buffer.concat(parca).length/48000).toFixed(1)+' sn')}
- if(j.error||j.goAway)console.log(JSON.stringify(j).slice(0,300))};
-ws.onclose=e=>{if(e.code!==1000&&e.code!==1005)console.log('kapandı',e.code,e.reason)};ws.onerror=e=>console.log('hata',e.message);
+ if(j.error||j.goAway){const s=JSON.stringify(j);console.log(s.slice(0,300));if(/quota|exhaust|429/i.test(s)){console.log('KOTA');process.exit(3)}}};
+// 15 Ara: kota dolunca sessiz geçmesin — çıkış 3 = KOTA (paragraf.sh sayar ve raporlar), ses gelmeden kapanma = çıkış 2.
+ws.onclose=e=>{if(e.code!==1000&&e.code!==1005){console.log('kapandı',e.code,e.reason);if(/quota|exhaust|429/i.test(String(e.reason))){console.log('KOTA');process.exit(3)}if(!parca.length)process.exit(2)}};ws.onerror=e=>console.log('hata',e.message);

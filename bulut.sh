@@ -9,7 +9,9 @@ gonder(){ git add -A; git commit -qm "is: $1"; git push -q; }
 sifrele(){ tar cz -C "$1" . | openssl enc -aes-256-cbc -pbkdf2 -pass env:SIFRE -out "is/$2.enc"; rm -rf "$1"; }
 case $1 in
  ses) T=$(mktemp -d); cp "$3" $T/metin.txt; [ -n "${6:-}" ] && cp "$6" $T/telaffuz.json; sifrele $T $2; gonder $2
-  "$GH" workflow run ses.yml -f ad=$2 -f dil=$4 -f ses=$5 -f dilim=${7:-5};;
+  "$GH" workflow run ses.yml -f ad=$2 -f dil=$4 -f ses=$5 -f dilim=${7:-5}
+  # 15 Ara gece: HEDEF (ses klasörü) verilirse kayda yaz → oyun_hikaye/araclar/bulut_topla.cjs kendisi toplar (SIRA = hedef paragraf numaraları, boşsa 1..n)
+  [ -n "${HEDEF:-}" ] && printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$2" "$4" "$5" "$(cygpath -m "$3")" "$(cygpath -m "$HEDEF")" "${SIRA:-}" "${6:+$(cygpath -m "$6")}" >> "/c/Users/USER/Desktop/Claude/Notlar ve arastirmalar/youtube_tarama/oyun_hikaye/bulut_kayit.tsv" || true;;
  izlet) T=$(mktemp -d); cp "$4" $T/istem.txt; cp "$5" $T/parcalar.txt; sifrele $T $2; gonder $2
   "$GH" workflow run izlet.yml -f ad=$2 -f url="$3" -f model=${6:-gemini-3.8-flash} -f dilim=${7:-11};;
  al) case "$3" in /*|?:*) ;; *) set -- "$1" "$2" "$O/$3";; esac; T=$(mktemp -d); "$GH" run download $2 -D $T; mkdir -p "$3"
